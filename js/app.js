@@ -810,7 +810,12 @@ function fullBody(since){
   return {id:"full",name:"Full body",groups:[["jambes",1],["pecs",1],["dos",1],["epaules",1],[oldest(["biceps","triceps"]),1]]};
 }
 // groupes principaux d'une séance : ceux qui doivent être reposés pour la proposer
-const mainGroups=t=>t.id==="full"?["jambes","pecs","dos","epaules"]:t.groups.filter(([,c])=>c>=2).map(([g])=>g);
+const mainGroups=t=>t.main||(t.id==="full"?["jambes","pecs","dos","epaules"]:t.groups.filter(([,c])=>c>=2).map(([g])=>g));
+// séances qu'on ne propose qu'à la demande (bouton + de « Prochaine séance ») ; only : seulement ce matériel
+const UPPER={id:"upper",name:"Haut du corps",main:["pecs","dos","epaules"],groups:[["pecs",1],["dos",1],["epaules",1],["biceps",1],["triceps",1]]};
+const BODYW={id:"pdc",name:"Poids du corps",main:["jambes","pecs","dos"],only:"pdc",groups:[["jambes",1],["pecs",1],["dos",1],["triceps",1],["abdos",1]]};
+// choix du bouton + : [id, libellé]
+const PLAN_TYPES=[["full","Full body"],["upper","Haut du corps"],["pull","Pull (tirage)"],["push","Push (poussée)"],["legs","Legs (jambes)"],["pdc","Poids du corps"]];
 const groupOf=n=>{const c=fullCatalog().find(c=>norm(c[0])===norm(n));return c?c[1]:null};
 const equipOf=n=>{const c=fullCatalog().find(c=>norm(c[0])===norm(n));return c?c[2]:null};
 const dayDiff=(a,b)=>Math.round((fromKey(a)-fromKey(b))/864e5);
@@ -886,7 +891,8 @@ function progression(ex,k){
   const r=Math.min(hi,Math.max(lo,minR+1));
   return {sets:n,reps:r,kg:top,why:said+"même charge, vise "+r+unit+" (fourchette "+lo+"-"+hi+").",up:true};
 }
-function buildPlan(k,shift){
+// forced : type de séance imposé par le bouton + (sinon choix automatique selon la récupération)
+function buildPlan(k,shift,forced){
   const log=sessionLog(k), lastDate={}, gName=Object.fromEntries(GROUPS);
   log.slice().reverse().forEach(dk=>(state.days[dk].workout||[]).forEach(e=>{if((e.sets||[]).length){const g=groupOf(e.ex);if(g)lastDate[g]=dk}}));
   const since=g=>lastDate[g]?dayDiff(k,lastDate[g]):null;
@@ -897,10 +903,13 @@ function buildPlan(k,shift){
   const ranked=[fullBody(since)].concat(log.length?TEMPLATES:[])
     .map((t,i)=>({t,i,ok:!mainGroups(t).some(tired),r:rest(t)}))
     .sort((a,b)=>(b.ok-a.ok)||(a.ok&&(a.t.id==="full")!==(b.t.id==="full")?(a.t.id==="full"?-1:1):0)||b.r-a.r||a.i-b.i);
-  const pick=ranked[shift%ranked.length], tpl=pick.t, allTired=!ranked.some(x=>x.ok);
+  let pick=ranked[shift%ranked.length];
+  if(forced){const t=forced==="full"?fullBody(since):forced==="upper"?UPPER:forced==="pdc"?BODYW:TEMPLATES.find(x=>x.id===forced);pick={t,ok:!mainGroups(t).some(tired),r:rest(t)}}
+  const tpl=pick.t, allTired=!forced&&!ranked.some(x=>x.ok);
   const tiredMain=mainGroups(tpl).filter(tired).map(g=>gName[g].toLowerCase());
   const tiredOther=Object.keys(lastDate).filter(g=>tired(g)&&!mainGroups(tpl).includes(g)).map(g=>gName[g].toLowerCase());
-  const reason=!log.length?"":allTired?"Tous tes groupes ont travaillé il y a moins de 48 h : repos ou cardio conseillé. Si tu y vas quand même, voici la séance la plus reposée."
+  const reason=forced?"Séance choisie : "+tpl.name.toLowerCase()+"."+(tiredMain.length?" Attention : "+tiredMain.join(", ")+" "+(tiredMain.length>1?"ont":"a")+" travaillé il y a moins de 48 h.":"")
+    :!log.length?"":allTired?"Tous tes groupes ont travaillé il y a moins de 48 h : repos ou cardio conseillé. Si tu y vas quand même, voici la séance la plus reposée."
     :!pick.ok?"Attention : "+tiredMain.join(", ")+" "+(tiredMain.length>1?"ont":"a")+" travaillé il y a moins de 48 h."
     :tpl.id==="full"?"Tes groupes principaux sont reposés : full body."
     :"Séance "+tpl.name.toLowerCase()+" : "+mainGroups(tpl).map(g=>gName[g].toLowerCase()).join(" et ")+" reposés"+(tiredOther.length?", "+tiredOther.join(", ")+" encore en récupération":"")+".";
@@ -920,7 +929,7 @@ function buildPlan(k,shift){
   const rank=n=>doneLast(n)?3:!freq[norm(n)]?2:0;
   // jamais faits : les grands classiques d'abord, avec le matériel que tu utilises déjà
   const classic=n=>{const o=origOf(n),i=CLASSICS.findIndex(c=>norm(c)===norm(o));return i<0?999:i};
-  const candsFor=g=>fullCatalog().filter(c=>c[1]===g&&c[5]!=="wait").map(c=>c[0])
+  const candsFor=g=>fullCatalog().filter(c=>c[1]===g&&c[5]!=="wait"&&(!tpl.only||c[2]===tpl.only)).map(c=>c[0])
     .sort((a,b)=>rank(a)-rank(b)||(freq[norm(b)]||0)-(freq[norm(a)]||0)||String(recent[norm(b)]||"").localeCompare(String(recent[norm(a)]||""))
       ||(classic(a)<999?0:1)-(classic(b)<999?0:1)||(equipUsed[equipOf(a)]?0:1)-(equipUsed[equipOf(b)]?0:1)||classic(a)-classic(b));
   tpl.groups.forEach(([g,count])=>{
@@ -932,7 +941,7 @@ function buildPlan(k,shift){
   const lastGroups=lastK?[...new Set((state.days[lastK].workout||[]).filter(e=>(e.sets||[]).length).map(e=>groupOf(e.ex)).filter(Boolean))].map(g=>gName[g]):[];
   const recov=tpl.groups.map(([g])=>{const d=since(g);return gName[g]+" "+(d==null?"jamais travaillé":d===0?"travaillé aujourd'hui":"il y a "+d+" j")});
   const gym=gyms().length?gymOf(k)||state.settings.lastGym||null:null;
-  return {k,tpl,items,lastK,lastGroups,recov,reason,allTired,gym,first:!log.length,candsFor};
+  return {k,tpl,items,lastK,lastGroups,recov,reason,allTired,gym,forced:forced||null,first:!log.length,candsFor};
 }
 function renderPlan(){
   const box=$("planBox");
@@ -995,7 +1004,7 @@ function renderPlan(){
     showView("seances");window.scrollTo({top:0});
   };
   const other=document.createElement("button");other.type="button";other.className="ghost";other.textContent="Autre proposition";
-  other.hidden=plan.first;
+  other.hidden=plan.first||!!plan.forced; // séance choisie avec + : on garde ce type (↻ pour changer un exercice)
   other.onclick=()=>{planShift++;plan=buildPlan(state.sel,planShift);renderPlan()};
   const close=document.createElement("button");close.type="button";close.className="ghost";close.textContent="Fermer";
   close.onclick=()=>{plan=null;renderPlan()};
@@ -1013,6 +1022,18 @@ function rerollPick(i,dry){
   it.seen=[norm(it.ex)];return pool[0];
 }
 $("planBtn").onclick=()=>{planShift=0;plan=buildPlan(state.sel,0);renderPlan()};
+// bouton + : choisir soi-même le type de séance
+function togglePlanMenu(show){
+  const m=$("planMenu");m.hidden=!show;$("planPick").setAttribute("aria-expanded",show);$("planPick").textContent=show?"×":"+";
+  if(!show)return;
+  m.innerHTML="";
+  PLAN_TYPES.forEach(([id,l])=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=l;
+    if(plan&&plan.forced===id)b.setAttribute("aria-pressed","true");
+    b.onclick=()=>{togglePlanMenu(false);planShift=0;plan=buildPlan(state.sel,0,id);renderPlan();$("planPick").focus()};m.appendChild(b)});
+  m.firstChild.focus();
+}
+$("planPick").onclick=()=>togglePlanMenu($("planMenu").hidden);
+$("planMenu").addEventListener("keydown",e=>{if(e.key==="Escape"){togglePlanMenu(false);$("planPick").focus()}});
 
 // ---------- accueil : la journée en un coup d'œil, la semaine, le tonnage, les records ----------
 const sportName=id=>(SPORTS.find(s=>s.id===id)||{name:id}).name;

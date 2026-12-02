@@ -253,8 +253,9 @@
 
   <div class="view" id="viewExo" role="tabpanel" aria-labelledby="tabExo" hidden>
   <section class="card" aria-labelledby="hPlan">
-    <h2 id="hPlan">Prochaine séance</h2>
-    <p class="status" id="planIntro" style="margin:0">Je regarde tes dernières séances et te propose un full body (ou une séance ciblée si tu préfères), avec les charges et reps à viser.</p>
+    <div class="row"><h2 id="hPlan">Prochaine séance</h2><button type="button" class="iconbtn" id="planPick" aria-expanded="false" aria-controls="planMenu" aria-label="Choisir le type de séance" title="Choisir le type de séance">+</button></div>
+    <div class="plan-menu" id="planMenu" hidden></div>
+    <p class="status" id="planIntro" style="margin:0">Je regarde tes dernières séances et te propose une séance adaptée à ta récupération, avec les charges et reps à viser. Touche + pour choisir toi-même le type de séance.</p>
     <button class="primary" id="planBtn" type="button">Proposer une séance</button>
     <div id="planBox" class="wo" hidden></div>
   </section>

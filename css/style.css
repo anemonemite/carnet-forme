@@ -399,3 +399,8 @@ select{height:40px;border-radius:9px;border:1px solid var(--line);background:var
 .hist .h-legend .h-warm{color:var(--cyclisme)}
 .hist .h-legend .h-drop{color:var(--boxe)}
 .hist li:not(.h-legend)>span:last-child{flex:1;min-width:0}
+/* bouton + de « Prochaine séance » : choix du type de séance */
+.plan-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plan-menu .chip{justify-content:center;text-align:center}
+.plan-menu .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+#planPick{font-size:20px;flex:none}

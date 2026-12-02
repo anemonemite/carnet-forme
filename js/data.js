@@ -68,6 +68,8 @@ export const CATALOG=[
 ["Fentes","jambes","halteres","Quadriceps, fessiers",["Grand pas en avant","Genou arrière qui frôle le sol"]],
 ["Squat bulgare","jambes","halteres","Quadriceps, fessiers",["Pied arrière posé sur un banc","Buste un peu penché pour cibler les fessiers"]],
 ["Goblet squat","jambes","halteres","Quadriceps, fessiers",["Un haltère tenu contre la poitrine","Coudes entre les genoux en bas"]],
+["Squat au poids du corps","jambes","pdc","Quadriceps, fessiers",["Pieds largeur d'épaules, poids sur les talons","Descendre au moins cuisses parallèles, dos droit"]],
+["Fentes au poids du corps","jambes","pdc","Quadriceps, fessiers",["Grand pas, buste droit","Genou arrière qui frôle le sol"]],
 ["Hip thrust","fessiers","barre","Fessiers",["Haut du dos appuyé sur le banc","Serrer les fessiers une seconde en haut"]],
 ["Abducteurs machine","fessiers","machine","Moyen fessier",["Buste légèrement penché en avant","Mouvement lent dans les deux sens"]],
 ["Kickback fessier poulie","fessiers","poulie","Fessiers",["Jambe qui part vers l'arrière","Pas de cambrure du bas du dos"]],
