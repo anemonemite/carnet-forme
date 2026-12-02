@@ -217,6 +217,17 @@ const vol=(ex,sets)=>(sets||[]).reduce((s,x)=>s+effKg(ex,x.kg)*(+x.reps||0),0)*(
 const fmtKg=n=>Math.round(n).toLocaleString("fr-FR")+" kg";
 // une série en texte : 60×10, PDC×15 (sans charge), PDC+10×8 (lest), 45 s (gainage)
 const setTxt=(ex,x)=>isHold(ex)&&!(+x.kg)?x.reps+" s":(+x.kg>0?(isBW(ex)?"PDC+":"")+fmt1(x.kg):"PDC")+"×"+x.reps;
+// séries d'une séance passée, pour l'affichage : échauffement en jaune, dégressive en violet (nom au survol)
+function setsLine(ex,sets){
+  const f=document.createDocumentFragment();
+  (sets||[]).forEach((x,i)=>{
+    if(i)f.append("  ");
+    const s=document.createElement("span");s.textContent=setTxt(ex,x);
+    if(x.w){s.className="h-warm";s.title="échauffement"}else if(x.d){s.className="h-drop";s.title="dégressive"}
+    f.appendChild(s);
+  });
+  return f;
+}
 // ---------- salles de sport ----------
 // machines et poulies : charges pas comparables d'une salle à l'autre, on ne compare qu'avec les séances de la même salle
 // (réglages gyms = liste des salles, lastGym = dernière utilisée ; chaque jour garde sa salle dans day.gym)
@@ -455,8 +466,8 @@ function renderWorkout(){
     if(open){
       const body=document.createElement("div");body.className="ex-body";
       const info=document.createElement("div");info.className="last";
-      if(last){info.textContent="Dernière fois ("+shortDate(last.k)+(g?", "+g:"")+") : ";const b=document.createElement("b");b.textContent=last.sets.map(x=>setTxt(w.ex,x)).join("  ");info.appendChild(b)}
-      else if(elsewhere){info.textContent="Nouveau à "+g+" · ailleurs ("+(gymOf(elsewhere.k)||"salle non notée")+", "+shortDate(elsewhere.k)+") : ";const b=document.createElement("b");b.textContent=elsewhere.sets.map(x=>setTxt(w.ex,x)).join("  ");info.appendChild(b)}
+      if(last){info.textContent="Dernière fois ("+shortDate(last.k)+(g?", "+g:"")+") : ";const b=document.createElement("b");b.appendChild(setsLine(w.ex,last.all));info.appendChild(b)}
+      else if(elsewhere){info.textContent="Nouveau à "+g+" · ailleurs ("+(gymOf(elsewhere.k)||"salle non notée")+", "+shortDate(elsewhere.k)+") : ";const b=document.createElement("b");b.appendChild(setsLine(w.ex,elsewhere.all));info.appendChild(b)}
       else info.textContent="Premier enregistrement de cet exercice.";
       if(last&&wk.length){const diff=best(sets)-best(last.sets);if(diff>0){const u=document.createElement("span");u.className="up";u.textContent=" ↑ +"+fmt1(diff)+" kg";info.appendChild(u)}}
       body.appendChild(info);
@@ -530,7 +541,10 @@ function renderWorkout(){
       if(prev.length>1){
         const det=document.createElement("details");det.className="hist";
         det.innerHTML="<summary>Historique</summary><ul></ul>";
-        prev.forEach(pv=>{const li=document.createElement("li");li.innerHTML="<span></span><span></span>";li.firstChild.textContent=shortDate(pv.k);li.lastChild.textContent=pv.sets.map(x=>setTxt(w.ex,x)).join("  ");det.querySelector("ul").appendChild(li)});
+        prev.forEach(pv=>{const li=document.createElement("li");li.innerHTML="<span></span><span></span>";li.firstChild.textContent=shortDate(pv.k);li.lastChild.appendChild(setsLine(w.ex,pv.all));det.querySelector("ul").appendChild(li)});
+        // petite légende des couleurs, seulement si l'historique contient des séries d'échauffement ou dégressives
+        const hasW=prev.some(pv=>pv.all.some(x=>x.w)), hasD=prev.some(pv=>pv.all.some(x=>x.d));
+        if(hasW||hasD){const lg=document.createElement("li");lg.className="h-legend";lg.innerHTML=(hasW?"<span class=\"h-warm\">■ échauffement</span>":"")+(hasD?"<span class=\"h-drop\">■ dégressive</span>":"");det.querySelector("ul").appendChild(lg)}
         body.appendChild(det);
       }
       ex.appendChild(body);
