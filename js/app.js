@@ -619,18 +619,29 @@ $("restChips").addEventListener("click",e=>{const b=e.target.closest("button");i
 paintRestChips();
 const mmss=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 // sons du minuteur : un bip court à 3, 2 et 1 s, puis un signal plus long et plus aigu pour la reprise
+// volume réglable par appareil (Réglages > Minuteur) : timbre plus riche et plus fort quand on monte
+const BIP={doux:{wave:"sine",vol:.3},normal:{wave:"triangle",vol:.7},fort:{wave:"square",vol:.5}};
+let bipLevel="normal";
+try{const v=localStorage.getItem("carnet-forme-bip");if(BIP[v])bipLevel=v}catch(e){}
 function tone(freq,at,dur,vol){
-  const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=freq;o.connect(g);g.connect(actx.destination);
-  const st=actx.currentTime+at;g.gain.setValueAtTime(.0001,st);g.gain.exponentialRampToValueAtTime(vol,st+.02);g.gain.exponentialRampToValueAtTime(.0001,st+dur);o.start(st);o.stop(st+dur+.02);
+  const b=BIP[bipLevel], o=actx.createOscillator(),g=actx.createGain();o.type=b.wave;o.frequency.value=freq;o.connect(g);g.connect(actx.destination);
+  const st=actx.currentTime+at;g.gain.setValueAtTime(.0001,st);g.gain.exponentialRampToValueAtTime(vol*b.vol,st+.02);g.gain.exponentialRampToValueAtTime(.0001,st+dur);o.start(st);o.stop(st+dur+.02);
 }
+// fréquences vers 2 000 Hz : là où l'oreille et les haut-parleurs de téléphone portent le mieux
 function beep(kind){
   if(!actx)return;
   try{
     if(actx.state==="suspended")actx.resume();
-    if(kind==="tick")tone(660,0,.12,.25);
-    else{tone(880,0,.16,.3);tone(880,.22,.16,.3);tone(1320,.44,.5,.35)}
+    if(kind==="tick")tone(1600,0,.14,1);
+    else{tone(2000,0,.18,1);tone(2000,.24,.18,1);tone(2600,.48,.55,1)}
   }catch(e){}
 }
+// réglage du volume : boutons Doux / Normal / Fort, et « Tester » joue le signal de reprise
+function renderBipSetting(){[...$("bipChips").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===bipLevel))}
+$("bipChips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;bipLevel=b.dataset.v;try{localStorage.setItem("carnet-forme-bip",bipLevel)}catch(_){}renderBipSetting();testBip()});
+function testBip(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();beep("go")}catch(e){}}
+$("bipTest").onclick=testBip;
+renderBipSetting();
 let lastCue=null; // dernière seconde déjà signalée (évite de bipper deux fois la même)
 function startRest(sec){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume()}catch(e){actx=null}
