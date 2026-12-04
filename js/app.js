@@ -1139,21 +1139,16 @@ function renderHome(){
       buckets:[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=new Date(Y,i,1);return {keys:month(Y,i),short:a.toLocaleDateString("fr-FR",{month:"narrow"}),long:a.toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),cur:i===M}})}
   };
   const per=P[homePeriod]||P.week;
-  // menu de période (semaine / mois / année du jour affiché) et nombre de séances (jours avec au moins un sport)
-  const sel2=$("bilSel"), cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-  [...sel2.options].forEach(o=>{o.textContent=cap(P[o.value].cur)});sel2.value=P[homePeriod]?homePeriod:"week";
-  const nS=per.keys.filter(trainedOn).length;
-  $("bilCount").textContent=plural(nS,"séance","séances");
-  // répartition par sport sur la période choisie
-  const bySp=SPORTS.map(s=>({s,n:per.keys.filter(x=>(day(x).sports||[]).includes(s.id)).length})).filter(x=>x.n);
-  const bs=$("bilSports");bs.innerHTML="";
-  if(!bySp.length){const p=document.createElement("p");p.className="empty";p.style.margin="0";p.textContent="Aucune séance "+per.cur+".";bs.appendChild(p)}
-  const maxS=Math.max(1,...bySp.map(x=>x.n));
-  bySp.forEach(({s,n})=>{const r=document.createElement("div");r.className="bs";r.innerHTML='<span></span><span class="t"><i></i></span><span class="v"></span>';
-    r.children[0].textContent=s.name;r.querySelector("i").style.setProperty("--c","var(--"+s.id+")");r.querySelector("i").style.width=(n/maxS*100)+"%";r.children[2].textContent=n;bs.appendChild(r)});
-  // tonnage de la période, comparé à la précédente, et graphique (8 semaines, 6 mois ou les 12 mois de l'année)
+  // menu Semaine / Mois / Année, compteur de séances (jours avec au moins un sport) et tonnage ;
+  // une barre touchée dans le graphique recentre le compteur et le tonnage sur cette semaine ou ce mois-là
+  $("bilSel").value=P[homePeriod]?homePeriod:"week";
   const sum=ks=>ks.reduce((s,x)=>s+dayVol(x),0);
-  const vals=per.buckets.map(b=>Object.assign(b,{v:sum(b.keys)})), cur=sum(per.keys), prev=sum(per.prevKeys), maxV=Math.max(...vals.map(b=>b.v));
+  const vals=per.buckets.map(b=>Object.assign(b,{v:sum(b.keys)})), maxV=Math.max(...vals.map(b=>b.v));
+  const pi=vals.findIndex(b=>b.long===tonPick), pick=pi>=0?vals[pi]:null;
+  const nS=(pick?pick.keys:per.keys).filter(trainedOn).length;
+  $("bilCount").textContent=(pick?pick.long+" : ":"")+plural(nS,"séance","séances");
+  const cur=pick?pick.v:sum(per.keys), prev=pick?(pi>0?vals[pi-1].v:0):sum(per.prevKeys);
+  const curLbl=pick?pick.long:per.cur, prevLbl=pick?(homePeriod==="week"?"la semaine d'avant":"le mois d'avant"):per.prev;
   const head=$("tonHead");
   if(!maxV&&!cur){
     head.innerHTML='<span class="empty">Note tes séries en musculation (kg × reps) pour voir ici ton tonnage.</span>';
@@ -1161,7 +1156,7 @@ function renderHome(){
   }else{
     head.innerHTML='<span class="lbl">Tonnage</span><b></b><span></span>';
     head.children[1].textContent=fmtKg(cur);
-    head.children[2].textContent=per.cur+(prev?" · "+fmtKg(prev)+" "+per.prev+(cur>prev?" ↑":""):"");
+    head.children[2].textContent=curLbl+(prev?" · "+fmtKg(prev)+" "+prevLbl+(cur>prev?" ↑":""):"");
     const wrap=document.createElement("div");wrap.className="tw";
     const bars=document.createElement("div");bars.className="tw-bars";bars.style.gridTemplateColumns="repeat("+vals.length+",minmax(0,1fr))";
     const labels=document.createElement("div");labels.className="tw-labels";labels.style.gridTemplateColumns=bars.style.gridTemplateColumns;labels.setAttribute("aria-hidden","true");
@@ -1175,8 +1170,7 @@ function renderHome(){
       const l=document.createElement("span");l.textContent=b.short;labels.appendChild(l);
     });
     wrap.append(bars,labels);$("tonChart").innerHTML="";$("tonChart").appendChild(wrap);
-    const pick=vals.find(b=>b.long===tonPick);
-    $("tonInfo").textContent=pick?pick.long+" : "+fmtKg(pick.v)+".":equiv(cur);
+    $("tonInfo").textContent=pick?"Touche à nouveau la barre pour revoir toute la période.":equiv(cur);
   }
 
   // records récents
