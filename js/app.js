@@ -169,7 +169,7 @@ $("nextDay").onclick=()=>{const n=keyOf(addDays(fromKey(state.sel),1));if(n<=key
 $("goToday").onclick=()=>{state.sel=keyOf(new Date());syncMonth();render()};
 $("prevMonth").onclick=()=>{state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1);renderCal()};
 $("nextMonth").onclick=()=>{state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1);renderCal()};
-$("openSettings").onclick=()=>{$("settingsBox").open=true;$("sWeight").focus()};
+$("openSettings").onclick=()=>openSettingsAt("sWeight"); // Réglages : en bas de l'Accueil
 function syncMonth(){const d=fromKey(state.sel);state.month=new Date(d.getFullYear(),d.getMonth(),1)}
 [["sWeight","weight"],["sFactor","factor"],["sDose","dose"],["sKcal","kcalTarget"],["sWeekGoal","weekGoal"]].forEach(([id,f])=>$(id).addEventListener("input",()=>{
   const v=parseFloat(String($(id).value).replace(",","."));state.settings[f]=v>0?v:((f==="weight"||f==="kcalTarget")?null:state.settings[f]);render();saveSettings()}));
@@ -1079,7 +1079,9 @@ function recentPRs(){
   const seen=new Set(); // le plus récent record par exercice (et par salle)
   return out.reverse().filter(r=>!seen.has(r.key)&&seen.add(r.key)).slice(0,4);
 }
-let tonPick=null; // semaine touchée dans le graphique (détail affiché dessous)
+let tonPick=null; // barre touchée dans le graphique du bilan (détail affiché dessous)
+let homePeriod="week"; // période du bilan : week, month ou year (retenue sur l'appareil)
+try{const v=localStorage.getItem("carnet-forme-period");if(["week","month","year"].includes(v))homePeriod=v}catch(e){}
 function renderHome(){
   const k=state.sel, d=day(k), todayK=keyOf(new Date());
   $("hToday").textContent=k===todayK?"Aujourd'hui":fromKey(k).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
@@ -1122,32 +1124,62 @@ function renderHome(){
   $("weekGoalTxt").textContent=(n>=goal?"Objectif de la semaine atteint 🎉":thisWeek?"Encore "+plural(goal-n,"séance","séances")+" pour atteindre ton objectif.":"Objectif non atteint cette semaine-là.")+
     (run>=2?" 🔥 "+run+" semaines d'affilée à l'objectif.":"");
 
-  // tonnage des 8 dernières semaines (jusqu'à la semaine du jour affiché)
-  const weeks=[7,6,5,4,3,2,1,0].map(i=>{const m=addDays(mon,-7*i);return {m,v:weekKeys(m).reduce((s,x)=>s+dayVol(x),0)}});
-  const cur=weeks[7].v, prev=weeks[6].v, maxV=Math.max(...weeks.map(w=>w.v));
+  // ---------- bilan : séances et tonnage sur la semaine, le mois ou l'année du jour affiché ----------
+  const sel=fromKey(k), Y=sel.getFullYear(), M=sel.getMonth(), now=new Date();
+  const span=(a,b)=>{const out=[];for(let x=new Date(a);x<b;x=addDays(x,1))out.push(keyOf(x));return out}; // jours de a (inclus) à b (exclu)
+  const month=(y,m)=>span(new Date(y,m,1),new Date(y,m+1,1));
+  const isThisMonth=Y===now.getFullYear()&&M===now.getMonth(), isThisYear=Y===now.getFullYear();
+  const P={
+    week:{lbl:"Semaine",cur:thisWeek?"cette semaine":"cette semaine-là",prev:"la semaine d'avant",keys,prevKeys:weekKeys(addDays(mon,-7)),
+      buckets:[7,6,5,4,3,2,1,0].map(i=>{const m=addDays(mon,-7*i);return {keys:weekKeys(m),short:m.getDate()+"/"+(m.getMonth()+1),long:"Semaine du "+m.toLocaleDateString("fr-FR",{day:"numeric",month:"long"}),cur:!i}})},
+    month:{lbl:"Mois",cur:isThisMonth?"ce mois-ci":"en "+sel.toLocaleDateString("fr-FR",{month:"long"}),prev:"le mois d'avant",keys:month(Y,M),prevKeys:month(Y,M-1),
+      buckets:[5,4,3,2,1,0].map(i=>{const a=new Date(Y,M-i,1);return {keys:month(Y,M-i),short:a.toLocaleDateString("fr-FR",{month:"short"}),long:a.toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),cur:!i}})},
+    year:{lbl:"Année",cur:isThisYear?"cette année":"en "+Y,prev:"l'année d'avant",keys:span(new Date(Y,0,1),new Date(Y+1,0,1)),prevKeys:span(new Date(Y-1,0,1),new Date(Y,0,1)),
+      buckets:[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=new Date(Y,i,1);return {keys:month(Y,i),short:a.toLocaleDateString("fr-FR",{month:"narrow"}),long:a.toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),cur:i===M}})}
+  };
+  const per=P[homePeriod]||P.week;
+  // tuiles : nombre de séances (jours avec au moins un sport) sur chaque période ; toucher une tuile choisit la période
+  const tiles=$("bilPeriods");tiles.innerHTML="";
+  [["week","Semaine"],["month","Mois"],["year","Année"]].forEach(([id,l])=>{
+    const n=P[id].keys.filter(trainedOn).length, b=document.createElement("button");b.type="button";b.className="ptile";b.setAttribute("aria-pressed",homePeriod===id);
+    b.innerHTML='<span class="lbl"></span><b></b><small></small>';b.children[0].textContent=l;b.children[1].textContent=n;b.children[2].textContent=n>1?"séances":"séance";
+    b.setAttribute("aria-label",plural(n,"séance","séances")+" "+P[id].cur+". Afficher le bilan de cette période");
+    b.onclick=()=>{homePeriod=id;tonPick=null;try{localStorage.setItem("carnet-forme-period",id)}catch(e){}renderHome()};
+    tiles.appendChild(b);
+  });
+  // répartition par sport sur la période choisie
+  const bySp=SPORTS.map(s=>({s,n:per.keys.filter(x=>(day(x).sports||[]).includes(s.id)).length})).filter(x=>x.n);
+  const bs=$("bilSports");bs.innerHTML="";
+  if(!bySp.length){const p=document.createElement("p");p.className="empty";p.style.margin="0";p.textContent="Aucune séance "+per.cur+".";bs.appendChild(p)}
+  const maxS=Math.max(1,...bySp.map(x=>x.n));
+  bySp.forEach(({s,n})=>{const r=document.createElement("div");r.className="bs";r.innerHTML='<span></span><span class="t"><i></i></span><span class="v"></span>';
+    r.children[0].textContent=s.name;r.querySelector("i").style.setProperty("--c","var(--"+s.id+")");r.querySelector("i").style.width=(n/maxS*100)+"%";r.children[2].textContent=n;bs.appendChild(r)});
+  // tonnage de la période, comparé à la précédente, et graphique (8 semaines, 6 mois ou les 12 mois de l'année)
+  const sum=ks=>ks.reduce((s,x)=>s+dayVol(x),0);
+  const vals=per.buckets.map(b=>Object.assign(b,{v:sum(b.keys)})), cur=sum(per.keys), prev=sum(per.prevKeys), maxV=Math.max(...vals.map(b=>b.v));
   const head=$("tonHead");
-  if(!maxV){
-    head.innerHTML='<span class="empty">Note tes séries en musculation (kg × reps) pour voir ici ton tonnage semaine après semaine.</span>';
+  if(!maxV&&!cur){
+    head.innerHTML='<span class="empty">Note tes séries en musculation (kg × reps) pour voir ici ton tonnage.</span>';
     $("tonChart").innerHTML="";$("tonInfo").textContent="";
   }else{
-    head.innerHTML='<b></b><span></span>';
-    head.firstChild.textContent=fmtKg(cur);
-    head.lastChild.textContent=(thisWeek?"cette semaine":"cette semaine-là")+(prev?" · "+fmtKg(prev)+" la semaine d'avant"+(cur>prev?" ↑":""):"");
+    head.innerHTML='<span class="lbl">Tonnage</span><b></b><span></span>';
+    head.children[1].textContent=fmtKg(cur);
+    head.children[2].textContent=per.cur+(prev?" · "+fmtKg(prev)+" "+per.prev+(cur>prev?" ↑":""):"");
     const wrap=document.createElement("div");wrap.className="tw";
-    const bars=document.createElement("div");bars.className="tw-bars";
-    const labels=document.createElement("div");labels.className="tw-labels";labels.setAttribute("aria-hidden","true");
-    weeks.forEach((w,i)=>{
-      const wk0=keyOf(w.m), lbl="Semaine du "+w.m.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})+" : "+fmtKg(w.v);
-      const c=document.createElement("button");c.type="button";c.className="tw-col"+(i===7?" cur":"")+(tonPick===wk0?" on":"");
+    const bars=document.createElement("div");bars.className="tw-bars";bars.style.gridTemplateColumns="repeat("+vals.length+",minmax(0,1fr))";
+    const labels=document.createElement("div");labels.className="tw-labels";labels.style.gridTemplateColumns=bars.style.gridTemplateColumns;labels.setAttribute("aria-hidden","true");
+    vals.forEach(b=>{
+      const lbl=b.long+" : "+fmtKg(b.v);
+      const c=document.createElement("button");c.type="button";c.className="tw-col"+(b.cur?" cur":"")+(tonPick===b.long?" on":"");
       c.setAttribute("aria-label",lbl);c.title=lbl;
-      const bar=document.createElement("i");bar.style.height=(w.v?Math.max(3,w.v/maxV*100):0)+"%";c.appendChild(bar);
-      c.onclick=()=>{tonPick=tonPick===wk0?null:wk0;renderHome()};
+      const bar=document.createElement("i");bar.style.height=(b.v?Math.max(3,b.v/(maxV||1)*100):0)+"%";c.appendChild(bar);
+      c.onclick=()=>{tonPick=tonPick===b.long?null:b.long;renderHome()};
       bars.appendChild(c);
-      const l=document.createElement("span");l.textContent=w.m.getDate()+"/"+(w.m.getMonth()+1);labels.appendChild(l);
+      const l=document.createElement("span");l.textContent=b.short;labels.appendChild(l);
     });
     wrap.append(bars,labels);$("tonChart").innerHTML="";$("tonChart").appendChild(wrap);
-    const pickW=weeks.find(w=>keyOf(w.m)===tonPick);
-    $("tonInfo").textContent=pickW?"Semaine du "+pickW.m.toLocaleDateString("fr-FR",{day:"numeric",month:"long"})+" : "+fmtKg(pickW.v)+".":equiv(cur);
+    const pick=vals.find(b=>b.long===tonPick);
+    $("tonInfo").textContent=pick?pick.long+" : "+fmtKg(pick.v)+".":equiv(cur);
   }
 
   // records récents
@@ -1188,7 +1220,7 @@ $("tabExo").onclick=()=>showView("exercices");
 // ---------- accueil d'un nouveau compte ----------
 const WELCOME_KEY="carnet-forme-welcome-off";
 function welcomeOff(){try{return localStorage.getItem(WELCOME_KEY)==="1"}catch(e){return false}}
-function openSettingsAt(id){showView("nutrition");$("settingsBox").open=true;$("settingsBox").scrollIntoView({block:"start"});id&&$(id).focus()}
+function openSettingsAt(id){showView("accueil");$("settingsBox").open=true;$("settingsBox").scrollIntoView({block:"start"});id&&$(id).focus()}
 $("welcomeGo").onclick=()=>openSettingsAt("sWeight");
 $("welcomeLater").onclick=()=>{try{localStorage.setItem(WELCOME_KEY,"1")}catch(e){}render()};
 

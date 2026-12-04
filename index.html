@@ -101,6 +101,44 @@
     </button>
   </section>
 
+  </div>
+  <!-- ===== Accueil : la journée en un coup d'œil et quelques stats ===== -->
+  <div class="view" id="viewHome" role="tabpanel" aria-labelledby="tabHome" hidden>
+  <section class="card welcome" id="welcome" aria-labelledby="hWel" hidden>
+    <h2 id="hWel">Bienvenue !</h2>
+    <p>Note ici tes séances, tes repas et ta créatine, jour après jour. Pour commencer, renseigne ton poids : il sert à calculer ton objectif de protéines et le tonnage des tractions.</p>
+    <div class="btnrow"><button type="button" class="primary" id="welcomeGo">Renseigner mon poids</button><button type="button" class="ghost" id="welcomeLater">Plus tard</button></div>
+  </section>
+  <section class="card" aria-labelledby="hToday">
+    <h2 id="hToday">Aujourd'hui</h2>
+    <div class="tiles">
+      <button type="button" class="tile" id="tileSport"></button>
+      <button type="button" class="tile" id="tileProt"></button>
+      <button type="button" class="tile" id="tileCrea" aria-pressed="false"></button>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="hWeek">
+    <div class="row"><h2 id="hWeek">Cette semaine</h2><span class="lbl" id="weekCount"></span></div>
+    <div class="week" id="weekStrip"></div>
+    <p class="status" id="weekGoalTxt" style="margin:0"></p>
+  </section>
+  <section class="card" aria-labelledby="hBil">
+    <h2 id="hBil">Bilan</h2>
+    <div class="ptiles" id="bilPeriods" role="group" aria-label="Période du bilan"></div>
+    <div class="bysport" id="bilSports"></div>
+    <div class="ton-head" id="tonHead"></div>
+    <div id="tonChart"></div>
+    <p class="status" id="tonInfo" style="margin:0"></p>
+  </section>
+  <section class="card" aria-labelledby="hPr">
+    <h2 id="hPr">Records récents</h2>
+    <ul class="prs" id="prList"></ul>
+  </section>
+  <section class="card" aria-labelledby="hNext">
+    <h2 id="hNext">Prochaine séance conseillée</h2>
+    <div class="next" id="nextBox"></div>
+    <button type="button" class="primary" id="nextGo">Voir la séance</button>
+  </section>
   <details id="settingsBox">
     <summary>Réglages</summary>
     <div class="settings">
@@ -183,42 +221,6 @@
       <p class="msg" id="accMsg" role="status" hidden></p>
     </div>
   </details>
-  </div>
-  <!-- ===== Accueil : la journée en un coup d'œil et quelques stats ===== -->
-  <div class="view" id="viewHome" role="tabpanel" aria-labelledby="tabHome" hidden>
-  <section class="card welcome" id="welcome" aria-labelledby="hWel" hidden>
-    <h2 id="hWel">Bienvenue !</h2>
-    <p>Note ici tes séances, tes repas et ta créatine, jour après jour. Pour commencer, renseigne ton poids : il sert à calculer ton objectif de protéines et le tonnage des tractions.</p>
-    <div class="btnrow"><button type="button" class="primary" id="welcomeGo">Renseigner mon poids</button><button type="button" class="ghost" id="welcomeLater">Plus tard</button></div>
-  </section>
-  <section class="card" aria-labelledby="hToday">
-    <h2 id="hToday">Aujourd'hui</h2>
-    <div class="tiles">
-      <button type="button" class="tile" id="tileSport"></button>
-      <button type="button" class="tile" id="tileProt"></button>
-      <button type="button" class="tile" id="tileCrea" aria-pressed="false"></button>
-    </div>
-  </section>
-  <section class="card" aria-labelledby="hWeek">
-    <div class="row"><h2 id="hWeek">Cette semaine</h2><span class="lbl" id="weekCount"></span></div>
-    <div class="week" id="weekStrip"></div>
-    <p class="status" id="weekGoalTxt" style="margin:0"></p>
-  </section>
-  <section class="card" aria-labelledby="hTon">
-    <h2 id="hTon">Tonnage</h2>
-    <div class="ton-head" id="tonHead"></div>
-    <div id="tonChart"></div>
-    <p class="status" id="tonInfo" style="margin:0"></p>
-  </section>
-  <section class="card" aria-labelledby="hPr">
-    <h2 id="hPr">Records récents</h2>
-    <ul class="prs" id="prList"></ul>
-  </section>
-  <section class="card" aria-labelledby="hNext">
-    <h2 id="hNext">Prochaine séance conseillée</h2>
-    <div class="next" id="nextBox"></div>
-    <button type="button" class="primary" id="nextGo">Voir la séance</button>
-  </section>
   </div>
 
   <div class="view" id="viewSport" role="tabpanel" aria-labelledby="tabSport" hidden>

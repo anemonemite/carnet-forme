@@ -404,3 +404,12 @@ select{height:40px;border-radius:9px;border:1px solid var(--line);background:var
 .plan-menu .chip{justify-content:center;text-align:center}
 .plan-menu .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
 #planPick{font-size:20px;flex:none}
+/* bilan de l'Accueil : 3 tuiles (semaine, mois, année) qui choisissent aussi la période */
+.ptiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ptile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);text-align:left;min-width:0}
+.ptile .lbl{font-size:11px}
+.ptile b{font-family:var(--display);font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.ptile small{font-size:12px;color:var(--muted)}
+.ptile[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset}
+#bilSports{border-top:0;padding-top:0}
+.ton-head .lbl{flex-basis:100%}
