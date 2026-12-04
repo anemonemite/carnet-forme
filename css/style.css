@@ -413,3 +413,10 @@ select{height:40px;border-radius:9px;border:1px solid var(--line);background:var
 .ptile[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset}
 #bilSports{border-top:0;padding-top:0}
 .ton-head .lbl{flex-basis:100%}
+/* bilan : menu de période (liste native, roue de sélection sur iPhone) et nombre de séances */
+.psel{width:auto;max-width:60%;height:36px;padding:0 30px 0 12px;border-radius:999px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600;
+  -webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.pcount{display:flex;align-items:baseline;gap:8px}
+.pcount b{font-family:var(--display);font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.pcount span{font-size:14px;color:var(--muted)}

@@ -1082,6 +1082,7 @@ function recentPRs(){
 let tonPick=null; // barre touchée dans le graphique du bilan (détail affiché dessous)
 let homePeriod="week"; // période du bilan : week, month ou year (retenue sur l'appareil)
 try{const v=localStorage.getItem("carnet-forme-period");if(["week","month","year"].includes(v))homePeriod=v}catch(e){}
+$("bilSel").addEventListener("change",e=>{homePeriod=e.target.value;tonPick=null;try{localStorage.setItem("carnet-forme-period",homePeriod)}catch(_){}renderHome()});
 function renderHome(){
   const k=state.sel, d=day(k), todayK=keyOf(new Date());
   $("hToday").textContent=k===todayK?"Aujourd'hui":fromKey(k).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
@@ -1138,15 +1139,11 @@ function renderHome(){
       buckets:[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=new Date(Y,i,1);return {keys:month(Y,i),short:a.toLocaleDateString("fr-FR",{month:"narrow"}),long:a.toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),cur:i===M}})}
   };
   const per=P[homePeriod]||P.week;
-  // tuiles : nombre de séances (jours avec au moins un sport) sur chaque période ; toucher une tuile choisit la période
-  const tiles=$("bilPeriods");tiles.innerHTML="";
-  [["week","Semaine"],["month","Mois"],["year","Année"]].forEach(([id,l])=>{
-    const n=P[id].keys.filter(trainedOn).length, b=document.createElement("button");b.type="button";b.className="ptile";b.setAttribute("aria-pressed",homePeriod===id);
-    b.innerHTML='<span class="lbl"></span><b></b><small></small>';b.children[0].textContent=l;b.children[1].textContent=n;b.children[2].textContent=n>1?"séances":"séance";
-    b.setAttribute("aria-label",plural(n,"séance","séances")+" "+P[id].cur+". Afficher le bilan de cette période");
-    b.onclick=()=>{homePeriod=id;tonPick=null;try{localStorage.setItem("carnet-forme-period",id)}catch(e){}renderHome()};
-    tiles.appendChild(b);
-  });
+  // menu de période (semaine / mois / année du jour affiché) et nombre de séances (jours avec au moins un sport)
+  const sel2=$("bilSel"), cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  [...sel2.options].forEach(o=>{o.textContent=cap(P[o.value].cur)});sel2.value=P[homePeriod]?homePeriod:"week";
+  const nS=per.keys.filter(trainedOn).length;
+  $("bilCount").innerHTML='<b></b><span></span>';$("bilCount").firstChild.textContent=nS;$("bilCount").lastChild.textContent=(nS>1?"séances ":"séance ")+per.cur;
   // répartition par sport sur la période choisie
   const bySp=SPORTS.map(s=>({s,n:per.keys.filter(x=>(day(x).sports||[]).includes(s.id)).length})).filter(x=>x.n);
   const bs=$("bilSports");bs.innerHTML="";
