@@ -1208,9 +1208,9 @@ function renderHome(){
   const vals=per.buckets.map(b=>Object.assign(b,{v:sum(b.keys)})), maxV=Math.max(...vals.map(b=>b.v));
   const pi=vals.findIndex(b=>b.long===tonPick), pick=pi>=0?vals[pi]:null;
   const nS=(pick?pick.keys:per.keys).filter(trainedOn).length;
-  $("bilCount").textContent=(pick?pick.long+" : ":"")+plural(nS,"séance","séances");
+  $("bilCount").textContent=plural(nS,"séance","séances"); // la barre en couleur suffit à situer la période touchée
   const cur=pick?pick.v:sum(per.keys), prev=pick?(pi>0?vals[pi-1].v:0):sum(per.prevKeys);
-  const curLbl=pick?pick.long:per.cur, prevLbl=pick?(homePeriod==="week"?"la semaine d'avant":"le mois d'avant"):per.prev;
+  const curLbl=pick?"":per.cur, prevLbl=pick?(homePeriod==="week"?"la semaine d'avant":"le mois d'avant"):per.prev;
   const head=$("tonHead");
   if(!maxV&&!cur){
     head.innerHTML='<span class="empty">Note tes séries en musculation (kg × reps) pour voir ici ton tonnage.</span>';
@@ -1218,7 +1218,7 @@ function renderHome(){
   }else{
     head.innerHTML='<span class="lbl">Tonnage</span><b></b><span></span>';
     head.children[1].textContent=fmtKg(cur);
-    head.children[2].textContent=curLbl+(prev?" · "+fmtKg(prev)+" "+prevLbl+(cur>prev?" ↑":""):"");
+    head.children[2].textContent=[curLbl,prev?fmtKg(prev)+" "+prevLbl+(cur>prev?" ↑":""):""].filter(Boolean).join(" · ");
     const wrap=document.createElement("div");wrap.className="tw";
     const bars=document.createElement("div");bars.className="tw-bars";bars.style.gridTemplateColumns="repeat("+vals.length+",minmax(0,1fr))";
     const labels=document.createElement("div");labels.className="tw-labels";labels.style.gridTemplateColumns=bars.style.gridTemplateColumns;labels.setAttribute("aria-hidden","true");
