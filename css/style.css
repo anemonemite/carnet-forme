@@ -420,3 +420,7 @@ select{height:40px;border-radius:9px;border:1px solid var(--line);background:var
 .pcount{display:flex;align-items:baseline;gap:8px}
 .pcount b{font-family:var(--display);font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .pcount span{font-size:14px;color:var(--muted)}
+/* bilan : menu à gauche, petit compteur de séances à côté (remplace le gros chiffre) */
+.bilhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bilhead .psel{max-width:100%}
+.bilhead .pcount{display:inline-block;font-family:var(--body);font-size:14px;font-weight:600;color:var(--fg);padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-variant-numeric:tabular-nums}

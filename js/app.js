@@ -1143,7 +1143,7 @@ function renderHome(){
   const sel2=$("bilSel"), cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
   [...sel2.options].forEach(o=>{o.textContent=cap(P[o.value].cur)});sel2.value=P[homePeriod]?homePeriod:"week";
   const nS=per.keys.filter(trainedOn).length;
-  $("bilCount").innerHTML='<b></b><span></span>';$("bilCount").firstChild.textContent=nS;$("bilCount").lastChild.textContent=(nS>1?"séances ":"séance ")+per.cur;
+  $("bilCount").textContent=plural(nS,"séance","séances");
   // répartition par sport sur la période choisie
   const bySp=SPORTS.map(s=>({s,n:per.keys.filter(x=>(day(x).sports||[]).includes(s.id)).length})).filter(x=>x.n);
   const bs=$("bilSports");bs.innerHTML="";

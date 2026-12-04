@@ -122,12 +122,14 @@
     <div class="week" id="weekStrip"></div>
     <p class="status" id="weekGoalTxt" style="margin:0"></p>
   </section>
-  <section class="card" aria-labelledby="hBil">
-    <div class="row"><h2 id="hBil">Bilan</h2>
+  <section class="card" aria-label="Bilan">
+    <!-- période (menu déroulant) et petit compteur de séances, alignés à gauche -->
+    <div class="bilhead">
       <select id="bilSel" class="psel" aria-label="Période du bilan">
         <option value="week">Cette semaine</option><option value="month">Ce mois-ci</option><option value="year">Cette année</option>
-      </select></div>
-    <div class="pcount" id="bilCount"></div>
+      </select>
+      <span class="pcount" id="bilCount"></span>
+    </div>
     <div class="bysport" id="bilSports"></div>
     <div class="ton-head" id="tonHead"></div>
     <div id="tonChart"></div>
