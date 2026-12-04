@@ -344,13 +344,16 @@ function allNames(){
   Object.values(state.days).forEach(x=>(x.workout||[]).forEach(e=>{if(e.ex)count[e.ex]=(count[e.ex]||0)+1}));
   const used=Object.keys(count).sort((a,b)=>count[b]-count[a]||a.localeCompare(b,"fr"));
   const seen=new Set(used.map(fold));
-  const rest=DEFAULT_EX.map(shown).concat(fullCatalog().filter(c=>c[5]!=="wait").map(c=>c[0]));
+  const rest=DEFAULT_EX.filter(n=>!isHidden(n)).map(shown).concat(fullCatalog().filter(c=>c[5]!=="wait").map(c=>c[0]));
   return used.concat(rest.filter(n=>!seen.has(fold(n))&&seen.add(fold(n))));
 }
 function addExercise(name){
   name=name.trim();if(!name)return;
   const known=allNames().find(v=>fold(v)===fold(name)); // même exercice malgré les accents ou majuscules
   name=known||name.charAt(0).toUpperCase()+name.slice(1);
+  // un exercice du catalogue supprimé puis retapé revient dans le catalogue
+  const back=!known&&CATALOG.find(c=>isHidden(c[0])&&fold(shown(c[0]))===fold(name));
+  if(back){name=shown(back[0]);state.settings.hiddenEx=hiddenEx().filter(h=>h!==norm(back[0]));plan=null;saveSettings()}
   (day(state.sel).workout||[]).forEach(e=>folded.add(state.sel+"|"+e.ex));folded.delete(state.sel+"|"+name);woCardOpen=true;
   editDay(state.sel,x=>{x.workout=x.workout||[];x.workout.push({ex:name,sets:[]});x.sports=x.sports||[];if(!x.sports.includes("muscu"))x.sports.push("muscu");x.rest=false;stampGym(x)});
   $("woName").value="";renderSugg();
@@ -693,17 +696,72 @@ const renamedMap=()=>state.settings.renamed&&typeof state.settings.renamed==="ob
 const shown=n=>renamedMap()[norm(n)]||n; // nom affiché d'un exercice du catalogue
 // nom d'origine d'un exercice renommé (sert aux règles qui dépendent du nom : type, classiques, poids du corps…)
 const origOf=n=>{const r=renamedMap(),k=Object.keys(r).find(o=>norm(r[o])===norm(n));if(!k)return n;const c=CATALOG.find(c=>norm(c[0])===k);return c?c[0]:n};
-const inCatalog=n=>CATALOG.some(c=>norm(shown(c[0]))===norm(n))||customEx().some(c=>norm(c.n)===norm(n));
+// exercices du catalogue supprimés par l'utilisateur : réglage hiddenEx = [noms d'origine en minuscules]
+const hiddenEx=()=>Array.isArray(state.settings.hiddenEx)?state.settings.hiddenEx:[];
+const isHidden=orig=>hiddenEx().includes(norm(orig));
+const inCatalog=n=>CATALOG.some(c=>!isHidden(c[0])&&norm(shown(c[0]))===norm(n))||customEx().some(c=>norm(c.n)===norm(n));
 const usedNames=()=>{const m=new Map();Object.values(state.days).forEach(x=>(x.workout||[]).forEach(e=>{if(e.ex&&!m.has(norm(e.ex)))m.set(norm(e.ex),e.ex)}));return [...m.values()]};
 const unclassified=()=>usedNames().filter(n=>!inCatalog(n));
 function fullCatalog(){
   const mine=customEx().map(c=>[c.n,c.g,c.e,c.m||"",c.c||[],"mine"]);
   const wait=unclassified().map(n=>[n,"autres",null,"Touche pour choisir son groupe et son matériel",[],"wait"]);
-  return CATALOG.map(c=>[shown(c[0])].concat(c.slice(1))).concat(mine,wait);
+  return CATALOG.filter(c=>!isHidden(c[0])).map(c=>[shown(c[0])].concat(c.slice(1))).concat(mine,wait);
+}
+// séances où un exercice est enregistré (dates, de la plus récente à la plus ancienne)
+const daysWith=n=>Object.keys(state.days).filter(k=>(state.days[k].workout||[]).some(e=>norm(e.ex)===norm(n))).sort().reverse();
+// supprimer un exercice : retiré du catalogue (ou de tes exercices perso) et de toutes les séances où il est noté
+function deleteExercise(n){
+  const before={settings:JSON.parse(JSON.stringify(state.settings)),days:{}};
+  const base=CATALOG.find(c=>!isHidden(c[0])&&norm(shown(c[0]))===norm(n));
+  if(base)state.settings.hiddenEx=hiddenEx().concat(norm(base[0]));
+  state.settings.customEx=customEx().filter(c=>norm(c.n)!==norm(n));
+  const pa=Object.assign({},state.settings.perArm||{});if(norm(n) in pa){delete pa[norm(n)];state.settings.perArm=pa}
+  daysWith(n).forEach(k=>{
+    const d=state.days[k];before.days[k]=JSON.parse(JSON.stringify(d));
+    d.workout=d.workout.filter(e=>norm(e.ex)!==norm(n));saveDay(k);
+  });
+  cat.open.delete(n);deleting=null;plan=null;saveSettings();render();
+  showUndo(n+" supprimé",()=>{
+    state.settings=before.settings;
+    Object.keys(before.days).forEach(k=>{state.days[k]=before.days[k];saveDay(k)});
+    plan=null;saveSettings();render();
+  });
+}
+let deleting=null; // exercice dont la confirmation de suppression est ouverte
+function deleteForm(n){
+  const ks=daysWith(n), nSets=ks.reduce((t,k)=>t+(state.days[k].workout||[]).filter(e=>norm(e.ex)===norm(n)).reduce((a,e)=>a+(e.sets||[]).length,0),0);
+  const c=document.createElement("div");c.className="confirm del-ex";
+  const p=document.createElement("p");c.appendChild(p);
+  const btns=document.createElement("div");btns.className="btnrow";
+  const go=document.createElement("button");go.type="button";go.className="danger solid";
+  const no=document.createElement("button");no.type="button";no.className="ghost";
+  no.onclick=()=>{deleting=null;renderCatalog()};
+  if(!ks.length){
+    p.textContent="Supprimer "+n+" du catalogue ? Il n'a jamais été noté dans une séance.";
+    go.textContent="Oui, supprimer";no.textContent="Non";
+    go.onclick=()=>deleteExercise(n);
+    btns.append(go,no);c.appendChild(btns);
+    setTimeout(()=>no.focus(),0);
+    return c;
+  }
+  const b=document.createElement("b");b.textContent="Attention : ";p.appendChild(b);
+  p.appendChild(document.createTextNode(n+" est enregistré dans "+plural(ks.length,"séance","séances")+" (dernière le "+shortDate(ks[0])+")"+
+    (nSets?", avec "+plural(nSets,"série notée","séries notées"):"")+". Le supprimer l'effacera aussi de "+(ks.length>1?"ces séances":"cette séance")+" et de ton historique."));
+  const lbl=document.createElement("label");lbl.className="del-type";lbl.textContent="Tape CONFIRMER pour valider";
+  const inp=document.createElement("input");inp.type="text";inp.autocomplete="off";inp.setAttribute("autocapitalize","characters");inp.setAttribute("autocorrect","off");inp.spellcheck=false;inp.placeholder="CONFIRMER";
+  lbl.appendChild(inp);c.appendChild(lbl);
+  const ok=()=>inp.value.trim().toUpperCase()==="CONFIRMER";
+  go.textContent="Supprimer définitivement";no.textContent="Annuler";go.disabled=true;
+  inp.addEventListener("input",()=>{go.disabled=!ok()});
+  inp.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ok()){ev.preventDefault();inp.blur();deleteExercise(n)}});
+  go.onclick=()=>{if(ok()){inp.blur();deleteExercise(n)}};
+  btns.append(go,no);c.appendChild(btns);
+  setTimeout(()=>inp.focus(),0);
+  return c;
 }
 // renommer un exercice : catalogue (réglage renamed), exercice perso, et tout l'historique des séances
 function renameExercise(old,nw){
-  const base=CATALOG.find(c=>norm(shown(c[0]))===norm(old));
+  const base=CATALOG.find(c=>!isHidden(c[0])&&norm(shown(c[0]))===norm(old));
   if(base){const r=Object.assign({},renamedMap()),k=norm(base[0]);if(norm(nw)===k)delete r[k];else r[k]=nw;state.settings.renamed=r}
   else if(customEx().some(c=>norm(c.n)===norm(old)))state.settings.customEx=customEx().map(c=>norm(c.n)===norm(old)?Object.assign({},c,{n:nw}):c);
   const pa=Object.assign({},state.settings.perArm||{});
@@ -801,11 +859,13 @@ function renderCatalog(){
     if(open){
       const ul=document.createElement("ul");ul.className="cues";cues.forEach(c=>{const li=document.createElement("li");li.textContent=c;ul.appendChild(li)});it.appendChild(ul);
       if(renaming===n)it.appendChild(renameForm(n));
+      else if(deleting===n)it.appendChild(deleteForm(n));
       else{
         if(kind==="wait"||(kind==="mine"&&editing===n))it.appendChild(classifyForm(n,kind==="mine"?customEx().find(c=>norm(c.n)===norm(n)):null));
         const acts=document.createElement("div");acts.className="cat-acts";
         if(kind==="mine"&&editing!==n){const b=document.createElement("button");b.type="button";b.className="cat-act";b.textContent="Modifier le classement";b.onclick=()=>{editing=n;renderCatalog()};acts.appendChild(b)}
-        const rn=document.createElement("button");rn.type="button";rn.className="cat-act";rn.textContent="Renommer";rn.onclick=()=>{renaming=n;editing=null;renderCatalog()};acts.appendChild(rn);
+        const rn=document.createElement("button");rn.type="button";rn.className="cat-act";rn.textContent="Renommer";rn.onclick=()=>{renaming=n;editing=null;deleting=null;renderCatalog()};acts.appendChild(rn);
+        const dl=document.createElement("button");dl.type="button";dl.className="cat-act danger-link";dl.textContent="Supprimer";dl.setAttribute("aria-label","Supprimer "+n);dl.onclick=()=>{deleting=n;renaming=null;editing=null;renderCatalog()};acts.appendChild(dl);
         it.appendChild(acts);
       }
       const ld=lastDone(n);const l=document.createElement("div");l.className="cat-last";l.textContent=ld?"Dernière fois : "+shortDate(ld):"Jamais fait pour l'instant";it.appendChild(l);
