@@ -109,7 +109,7 @@
     <p>Note ici tes séances, tes repas et ta créatine, jour après jour. Pour commencer, renseigne ton poids : il sert à calculer ton objectif de protéines et le tonnage des tractions.</p>
     <div class="btnrow"><button type="button" class="primary" id="welcomeGo">Renseigner mon poids</button><button type="button" class="ghost" id="welcomeLater">Plus tard</button></div>
   </section>
-  <section class="card" aria-labelledby="hToday">
+  <section class="card" id="secToday" aria-labelledby="hToday">
     <h2 id="hToday">Aujourd'hui</h2>
     <div class="tiles">
       <button type="button" class="tile" id="tileSport"></button>
@@ -117,12 +117,12 @@
       <button type="button" class="tile" id="tileCrea" aria-pressed="false"></button>
     </div>
   </section>
-  <section class="card" aria-labelledby="hWeek">
+  <section class="card" id="secWeek" aria-labelledby="hWeek">
     <div class="row"><h2 id="hWeek">Cette semaine</h2><span class="lbl" id="weekCount"></span></div>
     <div class="week" id="weekStrip"></div>
     <p class="status" id="weekGoalTxt" style="margin:0"></p>
   </section>
-  <section class="card" aria-label="Bilan">
+  <section class="card" id="secBilan" aria-label="Bilan">
     <!-- période (menu déroulant) et petit compteur de séances, alignés à gauche -->
     <div class="bilhead">
       <select id="bilSel" class="psel" aria-label="Période du bilan">
@@ -134,11 +134,11 @@
     <div id="tonChart"></div>
     <p class="status" id="tonInfo" style="margin:0"></p>
   </section>
-  <section class="card" aria-labelledby="hPr">
+  <section class="card" id="secRecords" aria-labelledby="hPr">
     <h2 id="hPr">Records récents</h2>
     <ul class="prs" id="prList"></ul>
   </section>
-  <section class="card" aria-labelledby="hNext">
+  <section class="card" id="secNext" aria-labelledby="hNext">
     <h2 id="hNext">Prochaine séance conseillée</h2>
     <div class="next" id="nextBox"></div>
     <button type="button" class="primary" id="nextGo">Voir la séance</button>
@@ -153,6 +153,15 @@
       <label for="sWeekGoal">Séances par semaine (objectif)<input id="sWeekGoal" type="number" inputmode="numeric" min="1" max="14" step="1" value="3"></label>
     </div>
     <p class="hint">Repère courant pour un pratiquant régulier : 1,6 à 2,2 g de protéines par kg de poids de corps.</p>
+
+    <div class="sect">
+      <h3>Affichage</h3>
+      <p class="msg">Masque les onglets et les blocs de l'Accueil dont tu ne te sers pas. L'Accueil et les Réglages restent toujours visibles.</p>
+      <div class="lbl">Onglets</div>
+      <div class="toggles" id="tabToggles"></div>
+      <div class="lbl">Blocs de l'Accueil</div>
+      <div class="toggles" id="blockToggles"></div>
+    </div>
 
     <div class="sect">
       <h3>Minuteur de repos</h3>

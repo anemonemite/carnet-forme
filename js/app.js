@@ -103,6 +103,7 @@ function render(){
   renderCal();
   renderHome();
   renderGymSettings();
+  applyDisplay();
 }
 
 function renderCal(){
@@ -426,6 +427,7 @@ function renderWorkout(){
     // raccourci vers la séance proposée (onglet Exercices), qui revient ici avec « Ajouter à la séance »
     const b=document.createElement("button");b.type="button";b.className="primary wo-plan";b.textContent="Proposer une séance";
     b.onclick=()=>{showView("exercices");planShift=0;plan=buildPlan(state.sel,0);renderPlan();window.scrollTo({top:0})};
+    b.hidden=tabHidden("exercices"); // onglet Exercices masqué dans les Réglages : pas de raccourci
     box.appendChild(b);
   }
   list.forEach((w,wi)=>{
@@ -1198,7 +1200,7 @@ $("nextGo").onclick=()=>{showView("exercices");planShift=0;plan=buildPlan(state.
 // ---------- onglets principaux ----------
 const VIEWS={accueil:["tabHome","viewHome"],nutrition:["tabNutri","viewNutri"],seances:["tabSport","viewSport"],exercices:["tabExo","viewExo"]};
 function showView(v){
-  if(!VIEWS[v])v="accueil";
+  if(!VIEWS[v]||tabHidden(v))v="accueil"; // un onglet masqué dans les Réglages n'est plus accessible
   Object.entries(VIEWS).forEach(([name,[t,p]])=>{$(t).setAttribute("aria-selected",name===v);$(p).hidden=name!==v});
   try{localStorage.setItem("carnet-forme-tab",v)}catch(e){}
 }
@@ -1207,6 +1209,31 @@ $("tabNutri").onclick=()=>showView("nutrition");
 $("tabSport").onclick=()=>showView("seances");
 $("tabExo").onclick=()=>showView("exercices");
 (()=>{let v=location.hash.slice(1);if(!VIEWS[v]){try{v=localStorage.getItem("carnet-forme-tab")}catch(e){}}showView(v)})();
+
+// ---------- affichage : onglets et blocs de l'Accueil masquables ----------
+// réglages hiddenTabs / hiddenBlocks (propres au compte) ; l'Accueil et les Réglages restent toujours visibles
+const TAB_OPTS=[["seances","Séances"],["exercices","Exercices"],["nutrition","Nutrition"]];
+const BLOCK_OPTS=[["secToday","Aujourd'hui"],["secWeek","Cette semaine"],["secBilan","Bilan"],["secRecords","Records récents"],["secNext","Prochaine séance conseillée"]];
+function hiddenList(key){return Array.isArray(state.settings[key])?state.settings[key]:[]}
+function tabHidden(v){return v!=="accueil"&&hiddenList("hiddenTabs").includes(v)}
+function applyDisplay(){
+  Object.entries(VIEWS).forEach(([name,[t,p]])=>{$(t).hidden=tabHidden(name);if(tabHidden(name)&&!$(p).hidden)showView("accueil")});
+  BLOCK_OPTS.forEach(([id])=>{$(id).hidden=hiddenList("hiddenBlocks").includes(id)});
+  $("nextGo").hidden=tabHidden("exercices"); // « Voir la séance » mène à l'onglet Exercices
+  renderDisplaySettings();
+}
+function renderDisplaySettings(){
+  [["tabToggles","hiddenTabs",TAB_OPTS],["blockToggles","hiddenBlocks",BLOCK_OPTS]].forEach(([box,key,opts])=>{
+    const el=$(box);el.innerHTML="";
+    opts.forEach(([id,l])=>{
+      const shown=!hiddenList(key).includes(id), b=document.createElement("button");b.type="button";b.className="armtoggle";b.setAttribute("aria-pressed",shown);
+      b.innerHTML='<span class="sw" aria-hidden="true"></span>';b.append(l);b.title=shown?"Affiché : toucher pour masquer":"Masqué : toucher pour afficher";
+      b.onclick=()=>{const cur=hiddenList(key);state.settings[key]=shown?cur.concat(id):cur.filter(x=>x!==id);saveSettings();applyDisplay();
+        const n=$(box).querySelectorAll(".armtoggle")[opts.findIndex(o=>o[0]===id)];n&&n.focus()};
+      el.appendChild(b);
+    });
+  });
+}
 
 // ---------- accueil d'un nouveau compte ----------
 const WELCOME_KEY="carnet-forme-welcome-off";

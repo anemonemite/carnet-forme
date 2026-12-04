@@ -424,3 +424,5 @@ select{height:40px;border-radius:9px;border:1px solid var(--line);background:var
 .bilhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .bilhead .psel{max-width:100%}
 .bilhead .pcount{display:inline-block;font-family:var(--body);font-size:14px;font-weight:600;color:var(--fg);padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+/* Réglages > Affichage : un interrupteur par onglet et par bloc de l'Accueil */
+.toggles{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
