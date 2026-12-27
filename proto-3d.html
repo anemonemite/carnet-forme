@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exercices en 3D</title>
+<meta name="claude:search" content="Prototype de fiches d'exercices de musculation avec un mannequin 3D animé. On choisit un exercice, on tourne le mannequin au doigt, on ralentit ou on met en pause, et les muscles travaillés sont en couleur. Un formulaire montre ce qui se passe quand on ajoute un exercice.">
+<!-- Page d'essai, séparée de l'app : rien ici n'est chargé par index.html -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0F171C);--stage:light-dark(#DCEEF3,#163542);--ink:light-dark(#16232B,#E6EDF0);--muted:light-dark(#53646E,#9DAEB8);
+  --line:light-dark(#CBD5DA,#30414B);--accent:light-dark(#0F6E8C,#4FB6D6);--on:light-dark(#fff,#0F171C);
+  --body:light-dark(#E9EEF0,#A9B8C0);--hot:light-dark(#D8432A,#F0593F);--warm:light-dark(#F0A48F,#D98F7C)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0;font-weight:700}
+h1{font-size:34px}h2{font-size:28px}p{margin:0}
+.stage{background:var(--stage);padding:18px 16px 14px}
+.in{max-width:680px;margin:auto}
+#view{height:min(56vh,480px);min-height:300px;position:relative}
+#msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted)}
+#cue{min-height:54px}#cue b{display:block}
+.r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;color:inherit}
+button,select,input[type=text]{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 14px}
+button{cursor:pointer;font-weight:500}
+button[aria-pressed=true],.go{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent)}
+.list{display:flex;gap:8px;overflow-x:auto;padding:16px max(16px,calc((100% - 680px)/2))}
+.list button{flex:none}
+section{padding:12px 16px 28px}
+.m{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 12px}
+.m span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;background:var(--hot)}
+.m .s::before{background:var(--warm)}
+ul{margin:0;padding-left:20px}
+.add{border-top:1px solid var(--line);padding-top:26px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}label>*{color:var(--ink);font-size:16px;width:100%}
+.full{grid-column:1/-1}
+#found{font-weight:500}
+</style>
+</head>
+<body>
+<div class="stage"><div class="in">
+  <h1 id="name">Squat</h1>
+  <div id="view"><div id="msg">Chargement du mannequin…</div></div>
+  <div id="cue" aria-live="off"><b id="phase"></b><span id="say"></span></div>
+  <div id="ctl"><input type="range" id="pos-r" min="0" max="1000" value="0" aria-label="Avancer dans le mouvement">
+    <div class="r"><button id="play" type="button">Pause</button><button id="slow" type="button" aria-pressed="false">Ralenti</button></div></div>
+  <div class="r" style="margin-top:8px" id="views"><button type="button" data-a="0">Face</button><button type="button" data-a="1.5708">Profil</button><button type="button" data-a="3.1416">Dos</button></div>
+</div></div>
+<div class="list" id="list" role="group" aria-label="Exercices animés"></div>
+<section><div class="in">
+  <div class="m" id="mus"></div><ul id="cues"></ul>
+</div></section>
+<section><div class="in add">
+  <h2>Essaie d'ajouter un exercice</h2>
+  <p>L'appli cherche le mouvement d'après le nom. Rien n'est enregistré ici.</p>
+  <form id="f">
+    <label class="full">Nom<input type="text" id="new-name" maxlength="60" autocomplete="off" value="Curl marteau alterné"></label>
+    <label>Groupe<select id="new-group"></select></label>
+    <label>Matériel<select id="new-equip"></select></label>
+    <label class="full">Mouvement<select id="new-move"></select></label>
+    <p class="full" id="found"></p>
+    <button class="go full" type="submit">Voir en 3D</button>
+  </form>
+</div></section>
+<script type="module">
+import { CATALOG, GROUPS, EQUIP } from "./js/data.js";
+import { MOVES, MUSCLES, guessMove, musclesOf } from "./js/moves.js";
+import { createViewer } from "./js/body3d.js";
+const $=i=>document.getElementById(i);
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let playing=!calm, slow=false, cur=null, lastPhase="";
+const v=createViewer($("view"),{
+  onPhase:p=>{if(p.name!==lastPhase){lastPhase=p.name;$("phase").textContent=p.name||"Muscles travaillés";$("say").textContent=p.cue||"Pas encore d'animation pour ce mouvement."}},
+  onProgress:f=>{if(document.activeElement!==$("pos-r")||playing)$("pos-r").value=Math.round(f*1000)}
+});
+$("msg").hidden=!!v;if(!v)$("msg").textContent="La 3D n'est pas disponible sur ce navigateur.";
+const css=n=>{const e=document.createElement("i");e.style.color="var(--"+n+")";document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+const theme=()=>v&&v.colors({base:css("body"),hot:css("hot"),warm:css("warm")});
+function setPlay(p){playing=p;$("play").textContent=p?"Pause":"Lecture";v&&v.play(p)}
+function show(name,mv,muscles,cues){
+  cur=name;lastPhase=null;$("name").textContent=name;
+  v&&v.show({...(mv||{}),muscles});
+  $("ctl").hidden=!mv;
+  $("mus").replaceChildren(...muscles.main.map(m=>[m,""]).concat(muscles.second.map(m=>[m,"s"])).map(([m,c])=>{const s=document.createElement("span");s.className=c;s.textContent=MUSCLES[m];return s}));
+  $("cues").replaceChildren(...cues.map(c=>{const l=document.createElement("li");l.textContent=c;return l}));
+  [...$("list").children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===name));
+}
+const animated=CATALOG.map(c=>[c,guessMove(c[0],c[2])]).filter(x=>x[1]);
+const open=([c,m])=>show(c[0],m,musclesOf(c[3],c[1]),c[4]);
+["Squat","Développé couché","Curl haltères"].forEach((n,i)=>{const k=animated.findIndex(x=>x[0][0]===n);animated.splice(i,0,animated.splice(k,1)[0])});
+animated.forEach(x=>{const b=document.createElement("button");b.type="button";b.textContent=x[0][0];b.onclick=()=>open(x);$("list").append(b)});
+$("play").onclick=()=>setPlay(!playing);
+$("slow").onclick=()=>{slow=!slow;$("slow").setAttribute("aria-pressed",slow);v&&v.speed(slow?.4:1)};
+$("pos-r").oninput=e=>{setPlay(false);v&&v.seek(e.target.value/1000)};
+$("views").onclick=e=>{const a=e.target.dataset.a;if(a&&v)v.turn(+a)};
+// ajout d'un exercice
+GROUPS.forEach(([i,l])=>$("new-group").add(new Option(l,i)));$("new-group").value="biceps";
+[["","Aucun / autre"],...EQUIP].forEach(([i,l])=>$("new-equip").add(new Option(l,i)));$("new-equip").value="halteres";
+$("new-move").add(new Option("Trouvé d'après le nom",""));Object.entries(MOVES).forEach(([i,m])=>$("new-move").add(new Option(m.name,i)));$("new-move").add(new Option("Aucun, montrer les muscles","-"));
+function pick(){
+  const m=$("new-move").value,e=$("new-equip").value,g=guessMove($("new-name").value,e);
+  if(m==="-")return null;
+  if(!m||(g&&g.move===m))return g;
+  return {move:m,load:m==="squat"?(e==="barre"?"barre":e==="halteres"?"goblet":"pdc"):e==="barre"?"barre":"halteres"};
+}
+function tell(){const p=pick();$("found").textContent=!$("new-name").value.trim()?"":p?"Mouvement : "+MOVES[p.move].name:"Pas de mouvement reconnu : on affichera les muscles du groupe choisi."}
+$("f").addEventListener("input",tell);tell();
+$("f").onsubmit=e=>{e.preventDefault();const n=$("new-name").value.trim();if(!n)return $("new-name").focus();
+  show(n,pick(),musclesOf("",$("new-group").value),[]);scrollTo({top:0,behavior:calm?"auto":"smooth"})};
+theme();open(animated[0]);setPlay(playing);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",theme);
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+window.proto={v,show:n=>open(animated.find(x=>x[0][0]===n)),setPlay};
+</script>
+</body>
+</html>
